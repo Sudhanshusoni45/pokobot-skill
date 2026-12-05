@@ -35,7 +35,9 @@ Look for the Pokobot MCP tools: `get_reminder_context`, `create_reminder`, `list
 
 The server is `https://mcp.pokobot.com/mcp` (Streamable HTTP, signs in with OAuth).
 
-In Claude Code, the user runs:
+If Pokobot was installed as a Claude Code plugin, the server is already added. The user only types `/mcp`, picks the Pokobot server, and chooses to authenticate.
+
+Otherwise, in Claude Code, the user runs:
 
 ```bash
 claude mcp add --transport http pokobot https://mcp.pokobot.com/mcp

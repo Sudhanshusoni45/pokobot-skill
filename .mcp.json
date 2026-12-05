@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pokobot": {
+      "type": "http",
+      "url": "https://mcp.pokobot.com/mcp"
+    }
+  }
+}

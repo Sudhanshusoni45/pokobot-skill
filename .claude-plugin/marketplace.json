@@ -1,0 +1,15 @@
+{
+  "name": "pokobot",
+  "description": "Pokobot: reminders that arrive on your WhatsApp.",
+  "owner": {
+    "name": "Radical Labs",
+    "url": "https://www.pokobot.com"
+  },
+  "plugins": [
+    {
+      "name": "pokobot",
+      "source": "./",
+      "description": "Set, list and cancel reminders that arrive on your WhatsApp."
+    }
+  ]
+}
