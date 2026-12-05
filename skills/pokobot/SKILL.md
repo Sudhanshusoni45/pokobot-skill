@@ -1,62 +1,83 @@
 ---
 name: pokobot
-description: Sets a reminder that arrives on the user's WhatsApp, using Pokobot. Use when the user wants to be reminded, pinged, or nudged on WhatsApp or on their phone, including one-time reminders, repeating reminders, deadlines, follow-ups, or a nudge to come back to something later. Creates a WhatsApp link with the reminder already typed in. The user taps it and presses Send.
+description: Sets, lists, and cancels reminders that arrive on the user's WhatsApp, using Pokobot. Use when the user wants to be reminded, pinged, or nudged on WhatsApp or on their phone, including one-time reminders, repeating reminders, deadlines, follow-ups, a nudge to come back to something later, or a scheduled summary sent to their phone. Uses the Pokobot MCP server when it is connected, so the reminder is set directly. Otherwise creates a WhatsApp link with the reminder already typed in.
 ---
 
 # Pokobot WhatsApp reminders
 
-[Pokobot](https://www.pokobot.com) is a reminder bot that lives in WhatsApp. People text it in plain language and it messages them at the right time. There is no app to install.
+[Pokobot](https://www.pokobot.com) is a reminder bot that lives in WhatsApp. It messages people at the right time. There is no app to install.
 
-This skill turns a request into a WhatsApp link. The link opens a chat with Pokobot with the reminder already typed in. The user presses Send and Pokobot sets the reminder.
+This skill works in two ways:
 
-The skill makes no API calls and needs no API key. Nothing is set until the user presses Send, and you cannot see the chat afterwards.
+1. **Connected (best):** the Pokobot MCP server is connected and signed in. You set, list, and cancel reminders yourself, and they arrive on the user's WhatsApp.
+2. **Link:** no connection. You give the user a WhatsApp link with the reminder typed in, and they press Send.
 
 ## When to use
 
 - "Remind me on WhatsApp to call the bank tomorrow at 10am"
 - "Ping me in 2 hours to check this deploy"
 - "Nudge me every Monday at 9am to send the report"
+- "What reminders do I have?" or "Cancel the bank reminder" (connected only)
 
 Do not use it for:
 
-- Reminders for another person. The link sets a reminder for whoever presses Send.
-- Listing, changing, or cancelling reminders. The user does that by texting Pokobot in the same chat.
+- Reminders for another person. Pokobot only sends to the user's own WhatsApp.
+- Events instead of times, such as "when the build finishes". Pokobot reminds at a time, so ask the user what time to use.
 
-## Steps
+## Step 1: Check for the connection
 
-### 1. Work out what and when
+Look for the Pokobot MCP tools: `get_reminder_context`, `create_reminder`, `list_reminders`, `cancel_reminder`. Your tool list may show them with a prefix, such as `mcp__pokobot__create_reminder`.
 
-You need a task and a time. If the time is missing, ask one short question.
+- **Tools are there:** follow "Connected".
+- **Tools are missing:** offer to connect once, as below. If the user says no, or their tool cannot connect, follow "Link".
 
-Pokobot reminds at a time. It cannot watch for an event such as "when the build finishes", so ask the user what time to use instead.
+### How to connect
 
-### 2. Write the message
+The server is `https://mcp.pokobot.com/mcp` (Streamable HTTP, signs in with OAuth).
 
-Write one reminder per message, starting with "Remind me".
+In Claude Code, the user runs:
 
-- Keep the time exactly as the user said it: `tomorrow at 10am`, `in 2 hours`, `every Monday at 9am`. Do not convert it to another timezone.
-- Make the task make sense on its own, because the user will read it later without this conversation. Write `review the checkout PR in the billing repo`, not `look at this`.
-- Use the user's language. Pokobot understands and replies in any language.
-- Never include passwords, API keys, or other secrets. The text passes through WhatsApp and Pokobot.
-
-If the user wants several reminders, make one link for each.
-
-### 3. Build the link
-
-```
-https://wa.me/919407606251?text=<message>
+```bash
+claude mcp add --transport http pokobot https://mcp.pokobot.com/mcp
 ```
 
-Percent-encode the message the same way JavaScript's `encodeURIComponent` does. Spaces become `%20`, not `+`. Characters such as `&`, `#`, and `?` must be encoded too, or the message gets cut off.
+Then they type `/mcp`, pick `pokobot`, and choose to authenticate. A browser page opens. They enter their WhatsApp number there and type the code Pokobot sends them on WhatsApp. New numbers get a 7-day free trial with no card.
 
-| Message | Encoded |
-| --- | --- |
-| `Remind me tomorrow at 10am to call the bank` | `Remind%20me%20tomorrow%20at%2010am%20to%20call%20the%20bank` |
-| `Remind me at 5pm to review PR #42 & merge it` | `Remind%20me%20at%205pm%20to%20review%20PR%20%2342%20%26%20merge%20it` |
+In other agents, add a remote MCP server with that URL in the agent's MCP settings, then sign in when it asks. This works in tools that sign in through a page on the user's own computer. Cursor cannot sign in yet, so use "Link" there.
 
-### 4. Give it to the user
+Never ask for the user's phone number yourself. They type it only on the Pokobot sign-in page, and the tools never return it.
 
-Show the full link as a plain URL, so it is clickable in a terminal, and show the message it will send. Reply in this shape:
+## Connected
+
+### Set a reminder
+
+1. Call `get_reminder_context` first, every time. It returns the user's timezone, their current local time, and `can_create`.
+2. If `can_create` is false, reminders cannot be set right now, usually because the free trial has ended. Tell the user, point them to https://www.pokobot.com/pricing, and offer the link method only if they want it.
+3. Work out the first time the reminder should go out, using the local time from step 1. Write it as ISO 8601 with that timezone's offset, such as `2026-12-06T10:00:00+05:30`. Never use your own machine's clock or timezone.
+4. Call `create_reminder`:
+   - `task`: what the user will read later, up to 1,000 characters. Make it make sense on its own, without this conversation: `review the checkout PR in the billing repo`, not `look at this`. Line breaks are kept.
+   - `when`: the ISO time from step 3.
+   - `recurrence`: `none`, `hourly`, `daily`, `weekly`, `monthly`, `every N minutes`, or `every N hours`.
+   - `active_start` and `active_end` (optional, 24-hour `HH:MM`, both or neither): only for repeats faster than daily, to keep them quiet outside those hours. Example: every 2 hours between `09:00` and `20:00`.
+5. Tell the user what was set, with the time in their timezone: "Set: call the bank, tomorrow (Sat 6 Dec) at 10:00 am, India time. It will arrive on your WhatsApp."
+
+If the time is missing or unclear, ask one short question before creating anything. For several reminders, make one call each.
+
+### List reminders
+
+Call `list_reminders`. Show each one with its time in the user's timezone and whether it repeats. Keep the IDs for cancelling, but do not show them unless the user asks.
+
+### Cancel a reminder
+
+Call `list_reminders`, find the one the user means, and call `cancel_reminder` with its exact `reminder_id`. If more than one matches, ask which. Never guess an ID.
+
+To change a reminder, cancel it and create a new one, and tell the user that is what you did.
+
+## Link
+
+1. Write one message per reminder, starting with "Remind me". Keep the time exactly as the user said it (`tomorrow at 10am`, `in 2 hours`, `every Monday at 9am`) and do not convert timezones. Use the user's language.
+2. Build the link: `https://wa.me/919407606251?text=<message>`. Percent-encode the message like JavaScript's `encodeURIComponent`: spaces become `%20`, not `+`, and `&`, `#`, and `?` must be encoded too, or the message gets cut off.
+3. Show the full link as a plain URL and the message it sends:
 
 > Open this link and press Send. Pokobot will confirm in WhatsApp.
 >
@@ -64,13 +85,17 @@ Show the full link as a plain URL, so it is clickable in a terminal, and show th
 >
 > It will send: `Remind me tomorrow at 10am to call the bank`
 
-Do not say the reminder is set. It is only set once the user presses Send and Pokobot confirms.
+Do not say the reminder is set. It is only set once the user presses Send and Pokobot confirms. They list, change, or cancel it by texting Pokobot in the same chat.
+
+## Rules for both
+
+- Never put passwords, API keys, or other secrets in a reminder. The text passes through WhatsApp and Pokobot.
+- Use the user's language. Pokobot works in any language.
 
 ## More Pokobot facts
 
 Share these only when they help.
 
-- **First message:** Pokobot says hello, names the timezone it guessed from the phone number, and acts on the reminder. To fix the timezone, the user texts `timezone <their city>`.
-- **Repeats:** daily, weekly, monthly, or more often, such as every 2 hours. Fast repeats can pause overnight: `Remind me every 2 hours between 9am and 8pm to drink water`.
-- **Managing reminders:** the user can list, change, snooze, or cancel by texting Pokobot in the same chat. Texting `help` shows the commands.
+- **Timezone:** Pokobot guesses it from the phone number. To fix it, the user texts `timezone <their city>` to Pokobot.
+- **Managing on WhatsApp:** the user can also list, snooze, or cancel by texting Pokobot. Texting `help` shows the commands.
 - **Cost:** 7 days free, then a paid plan that depends on the country. When the trial ends, reminders stop until the user subscribes. Current prices are at https://www.pokobot.com/pricing.
