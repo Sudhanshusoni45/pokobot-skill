@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.pokobot/reminders",
+  "title": "Pokobot Reminders",
+  "description": "Set, list and cancel reminders that arrive on your WhatsApp, once or on repeat.",
+  "version": "1.0.0",
+  "websiteUrl": "https://www.pokobot.com/claude",
+  "icons": [
+    {
+      "src": "https://www.pokobot.com/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.pokobot.com/mcp"
+    }
+  ]
+}
