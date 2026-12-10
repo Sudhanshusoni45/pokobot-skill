@@ -1,7 +1,7 @@
 {
   "name": "pokobot",
   "displayName": "Pokobot Reminders",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Set, list and cancel reminders that arrive on your WhatsApp. Sign in once with your WhatsApp number, then ask Claude to remind you about anything, once or on repeat.",
   "author": {
     "name": "Radical Labs",
@@ -17,7 +17,7 @@
     "notifications",
     "scheduling"
   ],
-  "icon": "./logo.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://www.pokobot.com/claude",
   "supportUrl": "https://www.pokobot.com/contact",
   "privacyPolicyUrl": "https://www.pokobot.com/privacy",
